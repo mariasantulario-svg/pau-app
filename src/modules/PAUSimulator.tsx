@@ -1,6 +1,5 @@
 import { useState } from 'react';
-import { motion } from 'framer-motion';
-import { ArrowLeft, AlertTriangle, BookOpen, MapPin } from 'lucide-react';
+import { ArrowLeft, BookOpen, MapPin } from 'lucide-react';
 import contentData from '../data/content.json';
 
 interface PAUSimulatorProps {
@@ -8,167 +7,145 @@ interface PAUSimulatorProps {
 }
 
 export const PAUSimulator = ({ onBack }: PAUSimulatorProps) => {
-  const [selectedRegion, setSelectedRegion] = useState<keyof typeof contentData.pauRules.wordLimits>('valencia');
+  const [selectedRegion, setSelectedRegion] =
+    useState<keyof typeof contentData.pauRules.wordLimits>('valencia');
   const [wordCount, setWordCount] = useState(140);
   const [spellingErrors, setSpellingErrors] = useState(0);
 
   const wordLimit = contentData.pauRules.wordLimits[selectedRegion];
   const isWithinLimit = wordCount >= wordLimit.min && wordCount <= wordLimit.max;
   const wordPenalty = isWithinLimit ? 0 : 10;
-  const totalPenalty = wordPenalty + (spellingErrors * 10);
+  const totalPenalty = wordPenalty + spellingErrors * 10;
   const finalScore = Math.max(0, 100 - totalPenalty);
 
+  const scoreTone =
+    finalScore >= 70 ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+    : finalScore >= 50 ? 'bg-amber-50 text-amber-700 border-amber-200'
+    : 'bg-red-50 text-red-700 border-red-200';
+
   return (
-    <div className="max-w-4xl mx-auto">
-      <button
-        onClick={onBack}
-        className="flex items-center gap-2 text-gray-600 hover:text-gray-900 mb-6"
-      >
-        <ArrowLeft className="w-5 h-5" />
-        <span>Volver</span>
+    <div className="max-w-3xl mx-auto">
+      <button onClick={onBack} className="flex items-center gap-2 text-ink-mute hover:text-ink mb-6 text-sm">
+        <ArrowLeft className="w-4 h-4" />
+        <span>Back</span>
       </button>
 
-      <motion.div
-        initial={{ opacity: 0, y: 20 }}
-        animate={{ opacity: 1, y: 0 }}
-        className="space-y-6"
-      >
-        <div className="bg-white rounded-2xl shadow-lg p-8">
-          <h2 className="text-2xl font-bold text-gray-800 mb-6 flex items-center gap-3">
-            <AlertTriangle className="w-8 h-8 text-orange-500" />
-            Simulador REGLA DEL 10%
-          </h2>
+      <div className="card p-8 mb-6">
+        <h2 className="text-xl font-semibold text-ink tracking-tight mb-1">
+          PAU 10% Rule Simulator
+        </h2>
+        <p className="text-[13px] text-ink-mute mb-5">
+          Simulate how word-count limits and spelling errors affect your final score.
+        </p>
 
-          <div className="bg-orange-50 border-l-4 border-orange-500 p-4 rounded-lg mb-6">
-            <p className="text-orange-800 font-medium">{contentData.pauRules.penaltyRule}</p>
-          </div>
-
-          <div className="space-y-6">
-            <div>
-              <label className="flex items-center gap-2 text-gray-700 font-semibold mb-3">
-                <MapPin className="w-5 h-5 text-blue-500" />
-                Comunidad Autónoma:
-              </label>
-              <div className="grid grid-cols-2 gap-3">
-                {Object.keys(contentData.pauRules.wordLimits).map((region) => (
-                  <motion.button
-                    key={region}
-                    whileHover={{ scale: 1.02 }}
-                    whileTap={{ scale: 0.98 }}
-                    onClick={() => setSelectedRegion(region as keyof typeof contentData.pauRules.wordLimits)}
-                    className={`p-3 rounded-xl font-semibold capitalize transition-all ${
-                      selectedRegion === region
-                        ? 'bg-gradient-to-r from-blue-500 to-purple-600 text-white'
-                        : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
-                    }`}
-                  >
-                    {region}
-                  </motion.button>
-                ))}
-              </div>
-            </div>
-
-            <div>
-              <label className="text-gray-700 font-semibold mb-2 block">
-                Número de palabras: <span className="text-2xl font-bold text-blue-600">{wordCount}</span>
-              </label>
-              <div className="mb-2">
-                <input
-                  type="range"
-                  min="100"
-                  max="200"
-                  value={wordCount}
-                  onChange={(e) => setWordCount(parseInt(e.target.value))}
-                  className="w-full h-3 rounded-lg appearance-none cursor-pointer"
-                  style={{
-                    background: `linear-gradient(to right, ${
-                      isWithinLimit ? '#10b981' : '#ef4444'
-                    } 0%, ${
-                      isWithinLimit ? '#10b981' : '#ef4444'
-                    } ${((wordCount - 100) / 100) * 100}%, #e5e7eb ${((wordCount - 100) / 100) * 100}%, #e5e7eb 100%)`
-                  }}
-                />
-              </div>
-              <div className="flex justify-between text-sm text-gray-600">
-                <span>Mínimo: {wordLimit.min}</span>
-                <span className={isWithinLimit ? 'text-green-600 font-bold' : 'text-red-600 font-bold'}>
-                  {isWithinLimit ? '✓ Dentro del límite' : '✗ Fuera del límite'}
-                </span>
-                <span>Máximo: {wordLimit.max}</span>
-              </div>
-            </div>
-
-            <div>
-              <label className="text-gray-700 font-semibold mb-2 block">
-                Errores de ortografía/puntuación: <span className="text-2xl font-bold text-red-600">{spellingErrors}</span>
-              </label>
-              <input
-                type="range"
-                min="0"
-                max="10"
-                value={spellingErrors}
-                onChange={(e) => setSpellingErrors(parseInt(e.target.value))}
-                className="w-full h-3 rounded-lg appearance-none cursor-pointer"
-                style={{
-                  background: `linear-gradient(to right, #ef4444 0%, #ef4444 ${(spellingErrors / 10) * 100}%, #e5e7eb ${(spellingErrors / 10) * 100}%, #e5e7eb 100%)`
-                }}
-              />
-              <div className="flex justify-between text-sm text-gray-600 mt-1">
-                <span>0 errores</span>
-                <span>10 errores</span>
-              </div>
-            </div>
-
-            <motion.div
-              key={finalScore}
-              initial={{ scale: 0.9 }}
-              animate={{ scale: 1 }}
-              className={`p-6 rounded-2xl text-center ${
-                finalScore >= 70
-                  ? 'bg-gradient-to-r from-green-400 to-emerald-500'
-                  : finalScore >= 50
-                  ? 'bg-gradient-to-r from-yellow-400 to-orange-500'
-                  : 'bg-gradient-to-r from-red-400 to-pink-500'
-              }`}
-            >
-              <div className="text-white">
-                <div className="text-sm font-semibold mb-2">Puntuación Final Estimada</div>
-                <div className="text-6xl font-bold mb-2">{finalScore}%</div>
-                <div className="text-sm space-y-1">
-                  {wordPenalty > 0 && <div>- {wordPenalty}% por límite de palabras</div>}
-                  {spellingErrors > 0 && <div>- {spellingErrors * 10}% por {spellingErrors} error(es)</div>}
-                </div>
-              </div>
-            </motion.div>
-          </div>
+        <div className="bg-surface-1 border border-line rounded-xl p-4 mb-6">
+          <p className="text-sm text-ink">{contentData.pauRules.penaltyRule}</p>
         </div>
 
-        <div className="bg-white rounded-2xl shadow-lg p-8">
-          <h2 className="text-2xl font-bold text-gray-800 mb-6 flex items-center gap-3">
-            <BookOpen className="w-8 h-8 text-blue-500" />
-            Consejos Específicos PAU 2025-2026
-          </h2>
+        <div className="space-y-6">
+          <div>
+            <label className="flex items-center gap-2 text-xs font-semibold text-ink-mute uppercase tracking-wider mb-3">
+              <MapPin className="w-3.5 h-3.5" />
+              Autonomous community
+            </label>
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+              {Object.keys(contentData.pauRules.wordLimits).map((region) => (
+                <button
+                  key={region}
+                  onClick={() => setSelectedRegion(region as keyof typeof contentData.pauRules.wordLimits)}
+                  className={`p-2 rounded-lg text-sm font-medium capitalize transition-all ${
+                    selectedRegion === region
+                      ? 'bg-ink text-white'
+                      : 'bg-surface-1 text-ink border border-line hover:border-ink/30'
+                  }`}
+                >
+                  {region}
+                </button>
+              ))}
+            </div>
+          </div>
 
-          <div className="space-y-4">
-            {contentData.pauRules.tips.map((tip, index) => (
-              <motion.div
-                key={index}
-                initial={{ opacity: 0, x: -20 }}
-                animate={{ opacity: 1, x: 0 }}
-                transition={{ delay: index * 0.1 }}
-                className="bg-gradient-to-r from-blue-50 to-purple-50 border-l-4 border-blue-500 p-4 rounded-lg"
-              >
-                <p className="text-gray-700">
-                  <span className="font-semibold text-blue-700">
-                    {tip.split(':')[0]}:
-                  </span>
-                  {tip.split(':').slice(1).join(':')}
+          <div>
+            <div className="flex items-center justify-between mb-2">
+              <label className="text-xs font-semibold text-ink-mute uppercase tracking-wider">
+                Word count
+              </label>
+              <span className="text-2xl font-semibold text-ink tracking-tight">{wordCount}</span>
+            </div>
+            <input
+              type="range"
+              min="100"
+              max="200"
+              value={wordCount}
+              onChange={(e) => setWordCount(parseInt(e.target.value))}
+              className="w-full accent-ink"
+            />
+            <div className="flex justify-between text-xs text-ink-mute mt-1.5">
+              <span>Min: {wordLimit.min}</span>
+              <span className={isWithinLimit ? 'text-emerald-700 font-semibold' : 'text-red-600 font-semibold'}>
+                {isWithinLimit ? 'Within limit' : 'Out of range'}
+              </span>
+              <span>Max: {wordLimit.max}</span>
+            </div>
+          </div>
+
+          <div>
+            <div className="flex items-center justify-between mb-2">
+              <label className="text-xs font-semibold text-ink-mute uppercase tracking-wider">
+                Spelling / punctuation errors
+              </label>
+              <span className="text-2xl font-semibold text-ink tracking-tight">{spellingErrors}</span>
+            </div>
+            <input
+              type="range"
+              min="0"
+              max="10"
+              value={spellingErrors}
+              onChange={(e) => setSpellingErrors(parseInt(e.target.value))}
+              className="w-full accent-ink"
+            />
+            <div className="flex justify-between text-xs text-ink-mute mt-1.5">
+              <span>0</span>
+              <span>10</span>
+            </div>
+          </div>
+
+          <div className={`p-6 rounded-2xl text-center border ${scoreTone}`}>
+            <p className="text-xs uppercase tracking-wider font-semibold opacity-70 mb-1">
+              Estimated final score
+            </p>
+            <div className="text-5xl font-semibold tracking-tight mb-2">{finalScore}%</div>
+            <div className="text-xs space-y-0.5 opacity-80">
+              {wordPenalty > 0 && <div>− {wordPenalty}% word-count penalty</div>}
+              {spellingErrors > 0 && <div>− {spellingErrors * 10}% for {spellingErrors} error(s)</div>}
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div className="card p-8">
+        <h2 className="text-xl font-semibold text-ink tracking-tight mb-1 flex items-center gap-2">
+          <BookOpen className="w-5 h-5 text-ink-mute" />
+          PAU 2025-2026 tips
+        </h2>
+        <p className="text-[13px] text-ink-mute mb-5">
+          Region-agnostic guidance from the official PAU guidelines.
+        </p>
+        <div className="space-y-2">
+          {contentData.pauRules.tips.map((tip, index) => {
+            const [head, ...rest] = tip.split(':');
+            const body = rest.join(':');
+            return (
+              <div key={index} className="bg-surface-1 border border-line rounded-xl p-3.5">
+                <p className="text-sm text-ink">
+                  {body ? <span className="font-semibold text-ink">{head}: </span> : null}
+                  <span className="text-ink-mute">{body || head}</span>
                 </p>
-              </motion.div>
-            ))}
-          </div>
+              </div>
+            );
+          })}
         </div>
-      </motion.div>
+      </div>
     </div>
   );
 };

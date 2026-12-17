@@ -1,66 +1,75 @@
 import { ReactNode } from 'react';
-import { motion } from 'framer-motion';
-import { Trophy, Flame, Star } from 'lucide-react';
+import { Flame, LogOut } from 'lucide-react';
 import { useGamification } from '../hooks/useGamification';
 
 interface LayoutProps {
   children: ReactNode;
+  username?: string;
+  onLogout?: () => void;
 }
 
-export const Layout = ({ children }: LayoutProps) => {
+export const Layout = ({ children, username, onLogout }: LayoutProps) => {
   const { xp, level, streak, getProgressToNextLevel } = useGamification();
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-purple-50 via-blue-50 to-green-50">
-      <header className="bg-white shadow-md sticky top-0 z-50">
-        <div className="max-w-7xl mx-auto px-4 py-3">
+    <div className="min-h-screen bg-surface-2">
+      <header className="bg-surface/80 backdrop-blur-md sticky top-0 z-50 border-b border-line">
+        <div className="max-w-6xl mx-auto px-6 py-3">
           <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <div className="w-10 h-10 bg-gradient-to-br from-blue-500 to-purple-600 rounded-2xl flex items-center justify-center">
-                <Star className="w-6 h-6 text-white" fill="white" />
+            {/* Brand */}
+            <div className="flex items-center gap-2.5">
+              <div className="w-8 h-8 bg-ink rounded-xl flex items-center justify-center">
+                <span className="text-white font-bold text-sm tracking-tight">P</span>
               </div>
-              <h1 className="text-xl font-bold bg-gradient-to-r from-blue-600 to-purple-600 bg-clip-text text-transparent">
+              <h1 className="text-[15px] font-semibold text-ink tracking-tight">
                 PAU Writing Master
               </h1>
             </div>
 
-            <div className="flex items-center gap-4">
-              <motion.div
-                whileHover={{ scale: 1.05 }}
-                className="flex items-center gap-2 bg-orange-100 px-4 py-2 rounded-2xl"
-              >
-                <Flame className="w-5 h-5 text-orange-500" />
-                <span className="font-bold text-orange-600">{streak}</span>
-              </motion.div>
-
-              <motion.div
-                whileHover={{ scale: 1.05 }}
-                className="flex items-center gap-2 bg-yellow-100 px-4 py-2 rounded-2xl"
-              >
-                <Trophy className="w-5 h-5 text-yellow-600" />
-                <div className="flex flex-col">
-                  <span className="text-xs text-gray-600">Nivel {level}</span>
-                  <div className="w-20 h-2 bg-gray-200 rounded-full overflow-hidden">
-                    <motion.div
-                      initial={{ width: 0 }}
-                      animate={{ width: `${getProgressToNextLevel()}%` }}
-                      className="h-full bg-gradient-to-r from-yellow-400 to-orange-500"
-                    />
-                  </div>
+            {/* Stats */}
+            <div className="flex items-center gap-2">
+              {streak > 0 && (
+                <div className="chip bg-surface-1 text-ink-soft">
+                  <Flame className="w-3.5 h-3.5 text-warn" />
+                  <span>{streak}</span>
                 </div>
-              </motion.div>
+              )}
 
-              <div className="bg-blue-100 px-4 py-2 rounded-2xl">
-                <span className="font-bold text-blue-600">{xp} XP</span>
+              {/* Level + progress bar */}
+              <div className="hidden sm:flex items-center gap-2 chip bg-surface-1 text-ink-soft">
+                <span className="text-xs">Lvl {level}</span>
+                <div className="w-16 h-1 bg-line rounded-full overflow-hidden">
+                  <div
+                    className="h-full bg-ink transition-all duration-500"
+                    style={{ width: `${getProgressToNextLevel()}%` }}
+                  />
+                </div>
               </div>
+
+              <div className="chip bg-surface-1 text-ink-soft">
+                <span className="text-xs font-semibold">{xp} XP</span>
+              </div>
+
+              {username && onLogout && (
+                <>
+                  <div className="hidden sm:block chip bg-surface-1 text-ink-soft">
+                    <span className="text-xs">{username}</span>
+                  </div>
+                  <button
+                    onClick={onLogout}
+                    className="p-2 rounded-lg text-ink-faint hover:text-ink hover:bg-surface-1 transition-colors"
+                    title="Log out"
+                  >
+                    <LogOut className="w-4 h-4" />
+                  </button>
+                </>
+              )}
             </div>
           </div>
         </div>
       </header>
 
-      <main className="max-w-7xl mx-auto px-4 py-8">
-        {children}
-      </main>
+      <main className="max-w-6xl mx-auto px-6 py-10">{children}</main>
     </div>
   );
 };

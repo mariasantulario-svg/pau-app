@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
-import { ArrowLeft, Clock, AlertTriangle, Zap } from 'lucide-react';
+import { ArrowLeft, Clock, Zap } from 'lucide-react';
 import { useGamification } from '../hooks/useGamification';
+import { calculateXP } from '../shared/constants';
 
 interface SpanglishError {
   id: string;
@@ -40,7 +40,6 @@ export const SpotTheSpanglish = ({ onBack, exercises }: SpotTheSpanglishProps) =
   const [showFeedback, setShowFeedback] = useState(false);
   const [timedOut, setTimedOut] = useState(false);
   const [score, setScore] = useState(0);
-  // Track which corrections have been revealed by tapping green button
   const [revealed, setRevealed] = useState<string[]>([]);
   const { addXP } = useGamification();
 
@@ -56,7 +55,7 @@ export const SpotTheSpanglish = ({ onBack, exercises }: SpotTheSpanglishProps) =
     const missed = errorBlocks.filter(b => !selected.includes(b)).length;
     const pts = Math.max(0, correct * 25 - wrong * 10 - missed * 5);
     setScore(prev => prev + pts);
-    addXP(Math.floor(pts / 5));
+    addXP(calculateXP(correct, exercise.errors.length));
   }, [selected, errorBlocks, addXP]);
 
   useEffect(() => {
@@ -80,11 +79,8 @@ export const SpotTheSpanglish = ({ onBack, exercises }: SpotTheSpanglishProps) =
     }
   };
 
-  // Tap green correction button in feedback → reveal inline in paragraph
   const handleReveal = (block: string) => {
-    if (!revealed.includes(block)) {
-      setRevealed(prev => [...prev, block]);
-    }
+    if (!revealed.includes(block)) setRevealed(prev => [...prev, block]);
   };
 
   const nextExercise = () => {
@@ -109,285 +105,221 @@ export const SpotTheSpanglish = ({ onBack, exercises }: SpotTheSpanglishProps) =
   const getCorrection = (block: string) =>
     exercise.errors.find(e => e.block === block)?.correction ?? '';
 
+  const timeTone =
+    timeLeft <= 10 ? 'text-red-600' : timeLeft <= 20 ? 'text-amber-600' : 'text-ink';
+
   return (
-    <div className="max-w-4xl mx-auto">
-      <button onClick={onBack} className="flex items-center gap-2 text-gray-600 hover:text-gray-900 mb-6">
-        <ArrowLeft className="w-5 h-5" />
-        <span>Volver</span>
+    <div className="max-w-3xl mx-auto">
+      <button onClick={onBack} className="flex items-center gap-2 text-ink-mute hover:text-ink mb-6 text-sm">
+        <ArrowLeft className="w-4 h-4" />
+        <span>Back</span>
       </button>
 
-      <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="bg-white rounded-2xl shadow-lg p-8">
-
-        {/* Header */}
-        <div className="flex items-center justify-between mb-4">
+      <div className="card p-8">
+        <div className="flex items-start justify-between mb-4">
           <div>
-            <h2 className="text-2xl font-bold text-gray-800">Spot the Spanglish</h2>
-            <p className="text-sm text-gray-500">Ejercicio {currentIndex + 1} de {exercises.length}</p>
+            <h2 className="text-xl font-semibold text-ink tracking-tight">Spot the Spanglish</h2>
+            <p className="text-[13px] text-ink-mute mt-0.5">
+              Exercise {currentIndex + 1} of {exercises.length}
+            </p>
           </div>
-          <motion.div
-            animate={{ scale: timeLeft <= 10 ? [1, 1.1, 1] : 1 }}
-            transition={{ repeat: timeLeft <= 10 ? Infinity : 0, duration: 0.5 }}
-            className={`flex items-center gap-2 px-4 py-2 rounded-full ${
-              timeLeft <= 10 ? 'bg-red-100' : timeLeft <= 20 ? 'bg-yellow-100' : 'bg-blue-100'
-            }`}
-          >
-            <Clock className={`w-5 h-5 ${timeLeft <= 10 ? 'text-red-600' : timeLeft <= 20 ? 'text-yellow-600' : 'text-blue-600'}`} />
-            <span className={`font-bold text-xl ${timeLeft <= 10 ? 'text-red-600' : timeLeft <= 20 ? 'text-yellow-600' : 'text-blue-600'}`}>
-              {timeLeft}s
-            </span>
-          </motion.div>
+          <div className={`chip bg-surface-1 ${timeTone}`}>
+            <Clock className="w-3.5 h-3.5" />
+            <span className="font-semibold">{timeLeft}s</span>
+          </div>
         </div>
 
-        {/* Timer bar */}
-        <div className="w-full bg-gray-100 rounded-full h-2 mb-6 overflow-hidden">
-          <motion.div
-            animate={{ width: `${timePct}%` }}
-            className={`h-2 rounded-full transition-all duration-1000 ${
-              timePct > 50 ? 'bg-blue-500' : timePct > 25 ? 'bg-yellow-500' : 'bg-red-500'
+        <div className="w-full bg-line rounded-full h-1 mb-6 overflow-hidden">
+          <div
+            className={`h-1 rounded-full transition-all duration-700 ${
+              timePct > 50 ? 'bg-ink' : timePct > 25 ? 'bg-amber-500' : 'bg-red-500'
             }`}
+            style={{ width: `${timePct}%` }}
           />
         </div>
 
-        {/* Instructions */}
         {!showFeedback && (
-          <div className="bg-orange-50 border-l-4 border-orange-500 p-4 rounded-lg mb-6">
-            <div className="flex items-start gap-2">
-              <AlertTriangle className="w-5 h-5 text-orange-600 flex-shrink-0 mt-0.5" />
-              <div>
-                <p className="text-orange-800 font-semibold text-sm">Encuentra los errores de Spanglish</p>
-                <p className="text-orange-700 text-xs mt-1">
-                  Pulsa los bloques que contengan errores.
-                  <span className="font-bold"> Acierto: +3s · Fallo: −5s</span>
-                </p>
-              </div>
-            </div>
+          <div className="bg-surface-1 border border-line p-3 rounded-xl mb-5">
+            <p className="text-xs text-ink-mute">
+              Tap the blocks that contain errors. Correct: <span className="font-semibold">+3s</span> · wrong: <span className="font-semibold">−5s</span>.
+            </p>
           </div>
         )}
 
-        {/* ── Paragraph ────────────────────────────────────────────────────── */}
-        <div className="bg-gray-50 p-6 rounded-xl mb-6 text-gray-800 leading-loose text-base">
+        <div className="bg-surface-1 border border-line p-5 rounded-xl mb-6 text-[17px] leading-loose text-ink">
           {segments.map((seg, i) => {
             if (!seg.isClickable) return <span key={i}>{seg.text}</span>;
-
             const block = seg.block!;
             const isSelectedByUser = selected.includes(block);
             const isRevealedCorrection = revealed.includes(block);
 
-            // ── During game ──────────────────────────────────────────────
             if (!showFeedback) {
               return (
-                <motion.button
+                <button
                   key={i}
-                  whileTap={{ scale: 0.95 }}
                   onClick={() => handleBlockTap(block)}
-                  className={`inline-block mx-0.5 px-2 py-0.5 rounded-lg border-2 font-medium transition-all text-base ${
+                  className={`inline-block mx-0.5 px-2 py-0.5 rounded-md border text-[16px] font-medium transition-all ${
                     isSelectedByUser
-                      ? 'bg-yellow-200 text-yellow-800 border-yellow-400 scale-105 ring-2 ring-yellow-300'
-                      : 'bg-blue-50 text-blue-800 border-blue-200 hover:bg-blue-100 hover:border-blue-400 cursor-pointer'
+                      ? 'bg-amber-50 text-amber-800 border-amber-300'
+                      : 'bg-surface border-line text-ink hover:border-ink/30'
                   }`}
                 >
                   {seg.text}
-                </motion.button>
+                </button>
               );
             }
 
-            // ── After feedback ───────────────────────────────────────────
-            // Error found by user
             if (seg.isError && isSelectedByUser) {
               if (isRevealedCorrection) {
-                // User tapped correction button → show strikethrough + green correction
                 return (
                   <span key={i} className="inline-flex items-center gap-1 mx-0.5 flex-wrap">
-                    <span className="px-2 py-0.5 rounded-lg border-2 border-red-400 bg-red-50 text-red-700 font-medium line-through opacity-70">
+                    <span className="px-2 py-0.5 rounded-md border border-red-300 bg-red-50 text-red-700 line-through opacity-70">
                       {block}
                     </span>
-                    <motion.span
-                      initial={{ opacity: 0, scale: 0.8 }}
-                      animate={{ opacity: 1, scale: 1 }}
-                      className="px-2 py-0.5 rounded-lg border-2 border-green-500 bg-green-100 text-green-800 font-bold"
-                    >
-                      ✓ {getCorrection(block)}
-                    </motion.span>
+                    <span className="px-2 py-0.5 rounded-md border border-emerald-300 bg-emerald-50 text-emerald-700 font-semibold">
+                      {getCorrection(block)}
+                    </span>
                   </span>
                 );
               }
-              // Not yet revealed — just red, waiting for user to tap correction
               return (
-                <span key={i} className="inline-block mx-0.5 px-2 py-0.5 rounded-lg border-2 border-red-400 bg-red-50 text-red-700 font-medium">
+                <span key={i} className="inline-block mx-0.5 px-2 py-0.5 rounded-md border border-red-300 bg-red-50 text-red-700 font-medium">
                   {block}
                 </span>
               );
             }
 
-            // Error missed by user
             if (seg.isError && !isSelectedByUser) {
               if (isRevealedCorrection) {
                 return (
                   <span key={i} className="inline-flex items-center gap-1 mx-0.5 flex-wrap">
-                    <span className="px-2 py-0.5 rounded-lg border-2 border-orange-400 bg-orange-50 text-orange-700 font-medium line-through opacity-70">
+                    <span className="px-2 py-0.5 rounded-md border border-amber-300 bg-amber-50 text-amber-700 line-through opacity-70">
                       {block}
                     </span>
-                    <motion.span
-                      initial={{ opacity: 0, scale: 0.8 }}
-                      animate={{ opacity: 1, scale: 1 }}
-                      className="px-2 py-0.5 rounded-lg border-2 border-green-500 bg-green-100 text-green-800 font-bold"
-                    >
-                      ✓ {getCorrection(block)}
-                    </motion.span>
+                    <span className="px-2 py-0.5 rounded-md border border-emerald-300 bg-emerald-50 text-emerald-700 font-semibold">
+                      {getCorrection(block)}
+                    </span>
                   </span>
                 );
               }
               return (
-                <span key={i} className="inline-block mx-0.5 px-2 py-0.5 rounded-lg border-2 border-orange-400 bg-orange-50 text-orange-700 font-medium animate-pulse">
-                  ⚠️ {block}
+                <span key={i} className="inline-block mx-0.5 px-2 py-0.5 rounded-md border border-amber-300 bg-amber-50 text-amber-700 font-medium">
+                  {block}
                 </span>
               );
             }
 
-            // Wrong tap (distractor selected)
             if (!seg.isError && isSelectedByUser) {
               return (
-                <span key={i} className="inline-block mx-0.5 px-2 py-0.5 rounded-lg border-2 border-red-200 bg-red-50 text-red-400 font-medium">
-                  ✗ {block}
+                <span key={i} className="inline-block mx-0.5 px-2 py-0.5 rounded-md border border-red-200 bg-red-50/50 text-red-400 font-medium">
+                  {block}
                 </span>
               );
             }
 
-            // Neutral distractor not selected
             return (
-              <span key={i} className="inline-block mx-0.5 px-2 py-0.5 rounded-lg border-2 border-gray-200 bg-gray-100 text-gray-500 font-medium">
+              <span key={i} className="inline-block mx-0.5 px-2 py-0.5 rounded-md border border-line bg-surface text-ink-mute">
                 {block}
               </span>
             );
           })}
         </div>
 
-        {/* Done button */}
         {!showFeedback && (
-          <motion.button
-            whileHover={{ scale: 1.02 }}
-            whileTap={{ scale: 0.98 }}
-            onClick={() => finishRound(false)}
-            className="w-full bg-gradient-to-r from-orange-500 to-red-500 text-white py-4 rounded-2xl font-bold text-lg mb-2"
-          >
-            🕵️ He terminado — ver resultados
-          </motion.button>
+          <button onClick={() => finishRound(false)} className="btn btn-primary w-full">
+            I'm done · see results
+          </button>
         )}
 
-        {/* ── Feedback panel ───────────────────────────────────────────────── */}
-        <AnimatePresence>
-          {showFeedback && (
-            <motion.div
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              className="space-y-4"
-            >
-              {timedOut && (
-                <div className="bg-red-50 border-2 border-red-300 rounded-xl p-3 text-center">
-                  <p className="text-red-700 font-bold">⏰ ¡Tiempo agotado!</p>
+        {showFeedback && (
+          <div className="space-y-3">
+            {timedOut && (
+              <div className="bg-red-50 border border-red-200 rounded-xl p-3 text-center text-red-700 text-sm font-semibold">
+                Time's up!
+              </div>
+            )}
+
+            <div className={`p-3.5 rounded-xl border ${
+              wrong.length === 0 && missed.length === 0
+                ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                : correct.length > 0
+                ? 'bg-amber-50 border-amber-200 text-amber-800'
+                : 'bg-red-50 border-red-200 text-red-800'
+            }`}>
+              <div className="flex items-center justify-between flex-wrap gap-2">
+                <span className="text-sm font-semibold">
+                  {wrong.length === 0 && missed.length === 0
+                    ? 'All errors found'
+                    : correct.length > 0 ? 'Partially correct' : 'Keep practising'}
+                </span>
+                <div className="flex gap-3 text-xs">
+                  <span>{correct.length} found</span>
+                  <span>{wrong.length} wrong</span>
+                  <span>{missed.length} missed</span>
+                </div>
+              </div>
+            </div>
+
+            <p className="text-center text-xs text-ink-mute">
+              Tap the green button of each error to reveal the correction in the text.
+            </p>
+
+            <div className="space-y-2">
+              {exercise.errors.map((error) => {
+                const wasFound = selected.includes(error.block);
+                const isRevealed = revealed.includes(error.block);
+                return (
+                  <div
+                    key={error.id}
+                    className={`p-3.5 rounded-xl border ${
+                      wasFound ? 'bg-surface-1 border-line' : 'bg-amber-50/50 border-amber-200'
+                    }`}
+                  >
+                    <div className="flex items-center gap-2 mb-2 flex-wrap">
+                      <span className="chip bg-red-50 text-red-700 border border-red-200 font-mono">
+                        {error.block}
+                      </span>
+                      <span className="text-ink-faint text-xs">→</span>
+                      <button
+                        onClick={() => handleReveal(error.block)}
+                        className={`chip font-mono transition-colors ${
+                          isRevealed
+                            ? 'bg-emerald-100 text-emerald-800 border border-emerald-300'
+                            : 'bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100'
+                        }`}
+                      >
+                        {error.correction}
+                        {!isRevealed && <span className="text-[10px] opacity-70">· tap</span>}
+                      </button>
+                    </div>
+                    <p className="text-xs text-ink-mute">{error.explanation}</p>
+                  </div>
+                );
+              })}
+
+              {wrong.length > 0 && (
+                <div className="bg-red-50/50 border border-red-200 rounded-xl p-3">
+                  <p className="text-red-700 text-xs font-semibold mb-1.5">You picked correct English as errors:</p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {wrong.map((w, i) => (
+                      <span key={i} className="chip bg-red-50 text-red-700 border border-red-200 font-mono">{w}</span>
+                    ))}
+                  </div>
                 </div>
               )}
+            </div>
 
-              {/* Score banner */}
-              <div className={`p-4 rounded-xl text-center border-2 ${
-                wrong.length === 0 && missed.length === 0 ? 'bg-green-50 border-green-400'
-                : correct.length > 0 ? 'bg-blue-50 border-blue-400'
-                : 'bg-orange-50 border-orange-400'
-              }`}>
-                <div className="text-2xl font-bold mb-1">
-                  {wrong.length === 0 && missed.length === 0 ? '🏆 ¡Todos los errores encontrados!'
-                   : correct.length > 0 ? '👍 Parcialmente correcto'
-                   : '📚 Sigue practicando'}
-                </div>
-                <div className="flex justify-center gap-6 text-sm font-semibold mt-2">
-                  <span className="text-green-600">✅ {correct.length} encontrados</span>
-                  <span className="text-red-600">❌ {wrong.length} incorrectos</span>
-                  <span className="text-orange-600">⚠️ {missed.length} perdidos</span>
-                </div>
-              </div>
+            <div className="flex items-center justify-center gap-2 bg-surface-1 border border-line rounded-xl p-2.5">
+              <Zap className="w-3.5 h-3.5 text-ink-mute" />
+              <span className="text-xs text-ink-mute">Score: <span className="text-ink font-semibold">{score} pts</span></span>
+            </div>
 
-              {/* Hint */}
-              <p className="text-center text-sm text-gray-500 italic">
-                Pulsa el botón verde de cada error para ver la corrección en el texto
-              </p>
-
-              {/* Error cards — green button triggers inline reveal */}
-              <div className="space-y-3">
-                {exercise.errors.map((error) => {
-                  const wasFound = selected.includes(error.block);
-                  const isRevealed = revealed.includes(error.block);
-
-                  return (
-                    <motion.div
-                      key={error.id}
-                      initial={{ opacity: 0, x: -10 }}
-                      animate={{ opacity: 1, x: 0 }}
-                      className={`p-4 rounded-xl border-2 ${
-                        wasFound ? 'bg-gray-50 border-gray-200' : 'bg-orange-50 border-orange-200'
-                      }`}
-                    >
-                      <div className="flex items-start gap-3">
-                        <span className="text-lg flex-shrink-0">{wasFound ? '✅' : '⚠️'}</span>
-                        <div className="flex-1">
-                          <div className="flex items-center gap-2 mb-2 flex-wrap">
-                            {/* Error in red */}
-                            <span className="bg-red-100 text-red-700 px-2 py-0.5 rounded font-mono text-sm font-bold">
-                              ✗ {error.block}
-                            </span>
-                            <span className="text-gray-400 text-sm">→</span>
-                            {/* Green button — tap to reveal inline */}
-                            <motion.button
-                              whileHover={{ scale: 1.05 }}
-                              whileTap={{ scale: 0.95 }}
-                              onClick={() => handleReveal(error.block)}
-                              className={`px-3 py-0.5 rounded font-mono text-sm font-bold transition-all ${
-                                isRevealed
-                                  ? 'bg-green-200 text-green-800 cursor-default'
-                                  : 'bg-green-100 text-green-800 hover:bg-green-200 cursor-pointer ring-2 ring-green-300'
-                              }`}
-                            >
-                              ✓ {error.correction}
-                              {!isRevealed && <span className="ml-1 text-xs opacity-70">↑ pulsa</span>}
-                            </motion.button>
-                          </div>
-                          <p className="text-sm text-gray-600">{error.explanation}</p>
-                        </div>
-                      </div>
-                    </motion.div>
-                  );
-                })}
-
-                {/* Wrong taps */}
-                {wrong.length > 0 && (
-                  <div className="bg-red-50 border-2 border-red-200 rounded-xl p-4">
-                    <p className="text-red-700 text-sm font-semibold mb-2">❌ Pulsaste bloques de inglés correcto:</p>
-                    <div className="flex flex-wrap gap-2">
-                      {wrong.map((w, i) => (
-                        <span key={i} className="bg-red-100 text-red-700 px-2 py-0.5 rounded font-mono text-sm">{w}</span>
-                      ))}
-                    </div>
-                  </div>
-                )}
-              </div>
-
-              {/* XP */}
-              <div className="flex items-center justify-center gap-2 bg-purple-50 border border-purple-200 rounded-xl p-3">
-                <Zap className="w-5 h-5 text-purple-600" />
-                <span className="text-purple-700 font-bold">Puntuación acumulada: {score} pts</span>
-              </div>
-
-              <motion.button
-                whileHover={{ scale: 1.02 }}
-                whileTap={{ scale: 0.98 }}
-                onClick={nextExercise}
-                className="w-full bg-gradient-to-r from-green-500 to-blue-600 text-white py-4 rounded-2xl font-bold text-lg"
-              >
-                {currentIndex < exercises.length - 1 ? 'Siguiente Ejercicio →' : 'Finalizar Módulo'}
-              </motion.button>
-            </motion.div>
-          )}
-        </AnimatePresence>
-      </motion.div>
+            <button onClick={nextExercise} className="btn btn-primary w-full">
+              {currentIndex < exercises.length - 1 ? 'Next exercise →' : 'Finish module'}
+            </button>
+          </div>
+        )}
+      </div>
     </div>
   );
 };

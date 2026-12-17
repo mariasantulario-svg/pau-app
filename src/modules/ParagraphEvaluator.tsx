@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
 import {
   DndContext,
   closestCenter,
@@ -19,11 +18,11 @@ import {
 } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import {
-  ArrowLeft, CheckCircle, AlertCircle, Lightbulb,
-  Star, Zap, TrendingUp, GripVertical,
+  ArrowLeft, CheckCircle, AlertCircle, Lightbulb, Star, TrendingUp, GripVertical,
 } from 'lucide-react';
 import contentData from '../data/content.json';
 import { useGamification } from '../hooks/useGamification';
+import { calculateXP } from '../shared/constants';
 
 interface ParagraphEvaluatorProps {
   onBack: () => void;
@@ -46,76 +45,64 @@ interface Paragraph {
   feedback: StructuredFeedback;
 }
 
-// ── Sortable card ──────────────────────────────────────────────────────────
-const SortableCard = ({
-  paragraph,
-  index,
-  isActive,
-}: {
-  paragraph: Paragraph;
-  index: number;
-  isActive: boolean;
-}) => {
-  const { attributes, listeners, setNodeRef, transform, transition } = useSortable({
-    id: paragraph.id,
-  });
-
+const SortableCard = ({ paragraph, index, isActive }: { paragraph: Paragraph; index: number; isActive: boolean }) => {
+  const { attributes, listeners, setNodeRef, transform, transition } = useSortable({ id: paragraph.id });
   return (
     <div
       ref={setNodeRef}
-      style={{
-        transform: CSS.Transform.toString(transform),
-        transition,
-        opacity: isActive ? 0.35 : 1,
-      }}
-      className="bg-gradient-to-r from-indigo-50 to-purple-50 border-2 border-indigo-300 p-4 rounded-xl flex items-start gap-3"
+      style={{ transform: CSS.Transform.toString(transform), transition, opacity: isActive ? 0.4 : 1 }}
+      className="bg-surface border border-line p-4 rounded-xl flex items-start gap-3"
     >
-      <div className="flex-shrink-0 w-8 h-8 bg-indigo-500 text-white rounded-full flex items-center justify-center font-bold text-sm">
+      <div className="flex-shrink-0 w-7 h-7 bg-surface-1 border border-line text-ink-mute rounded-full flex items-center justify-center font-semibold text-xs">
         {index + 1}
       </div>
-      <p className="text-gray-700 text-sm flex-1 leading-relaxed">{paragraph.text}</p>
+      <p className="text-ink text-sm flex-1 leading-relaxed">{paragraph.text}</p>
       <div
         {...attributes}
         {...listeners}
-        className="flex-shrink-0 cursor-grab active:cursor-grabbing text-indigo-400 hover:text-indigo-600 p-1 touch-none"
+        className="flex-shrink-0 cursor-grab active:cursor-grabbing text-ink-faint hover:text-ink p-1 touch-none"
       >
-        <GripVertical className="w-5 h-5" />
+        <GripVertical className="w-4 h-4" />
       </div>
     </div>
   );
 };
 
-// ── Ghost card shown while dragging ───────────────────────────────────────
 const DragCard = ({ paragraph }: { paragraph: Paragraph }) => (
-  <div className="bg-gradient-to-r from-indigo-100 to-purple-100 border-2 border-indigo-500 p-4 rounded-xl flex items-start gap-3 shadow-2xl rotate-1">
-    <div className="flex-shrink-0 w-8 h-8 bg-indigo-600 text-white rounded-full flex items-center justify-center font-bold text-sm">
-      ✦
-    </div>
-    <p className="text-gray-700 text-sm flex-1 leading-relaxed">{paragraph.text}</p>
-    <GripVertical className="w-5 h-5 text-indigo-500" />
+  <div className="bg-surface border border-ink/30 p-4 rounded-xl flex items-start gap-3 shadow-lift">
+    <div className="flex-shrink-0 w-7 h-7 bg-ink text-white rounded-full flex items-center justify-center font-semibold text-xs">·</div>
+    <p className="text-ink text-sm flex-1 leading-relaxed">{paragraph.text}</p>
+    <GripVertical className="w-4 h-4 text-ink-mute" />
   </div>
 );
 
-// ── Tier badge ─────────────────────────────────────────────────────────────
 const TierBadge = ({ tier }: { tier: 'TOP' | 'MID' | 'POOR' }) => {
   const styles = {
-    TOP:  { bg: 'bg-green-100 border-green-400',  text: 'text-green-800',  icon: '🏆' },
-    MID:  { bg: 'bg-blue-100 border-blue-400',    text: 'text-blue-800',   icon: '✅' },
-    POOR: { bg: 'bg-red-100 border-red-400',      text: 'text-red-800',    icon: '📚' },
+    TOP: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+    MID: 'bg-sky-50 text-sky-700 border-sky-200',
+    POOR: 'bg-red-50 text-red-700 border-red-200',
   };
-  const s = styles[tier];
-  return (
-    <span className={`inline-flex items-center gap-1 px-3 py-1 rounded-full border text-sm font-bold ${s.bg} ${s.text}`}>
-      {s.icon} {tier}
-    </span>
-  );
+  return <span className={`chip border ${styles[tier]}`}>{tier}</span>;
 };
 
-// ── Main component ─────────────────────────────────────────────────────────
+const shuffleArray = <T,>(arr: T[]): T[] => {
+  const a = [...arr];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+};
+
 export const ParagraphEvaluator = ({ onBack }: ParagraphEvaluatorProps) => {
-  const [currentExercise, setCurrentExercise] = useState(0);
+  const [exerciseOrder] = useState<number[]>(() =>
+    shuffleArray(contentData.paragraphEvaluator.map((_, i) => i))
+  );
+  const [currentStep, setCurrentStep] = useState(0);
+  const currentExercise = exerciseOrder[currentStep];
+
   const [items, setItems] = useState<Paragraph[]>(() =>
-    [...(contentData.paragraphEvaluator[0].paragraphs as Paragraph[])].sort(() => Math.random() - 0.5)
+    shuffleArray(contentData.paragraphEvaluator[exerciseOrder[0]].paragraphs as Paragraph[])
   );
   const [activeId, setActiveId] = useState<string | null>(null);
   const [showFeedback, setShowFeedback] = useState(false);
@@ -127,11 +114,10 @@ export const ParagraphEvaluator = ({ onBack }: ParagraphEvaluatorProps) => {
 
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
-    useSensor(TouchSensor,   { activationConstraint: { delay: 150, tolerance: 5 } })
+    useSensor(TouchSensor, { activationConstraint: { delay: 150, tolerance: 5 } })
   );
 
   const handleDragStart = (event: DragStartEvent) => setActiveId(event.active.id as string);
-
   const handleDragEnd = (event: DragEndEvent) => {
     const { active, over } = event;
     setActiveId(null);
@@ -147,16 +133,21 @@ export const ParagraphEvaluator = ({ onBack }: ParagraphEvaluatorProps) => {
     let pts = 0;
     items.forEach((p, index) => { if (p.rank === index + 1) pts += 10; });
     setScore(pts);
-    if (pts === 30 && !isCompleted) { addXP(30); markChallengeComplete(`paragraph-${currentEx.id}`); }
-    else if (pts > 0 && !isCompleted) addXP(pts);
+    const correct = items.filter((p, index) => p.rank === index + 1).length;
+    const xpEarned = calculateXP(correct, items.length);
+    if (correct === items.length && !isCompleted) {
+      addXP(xpEarned);
+      markChallengeComplete(`paragraph-${currentEx.id}`);
+    } else if (correct > 0 && !isCompleted) addXP(xpEarned);
     setShowFeedback(true);
   };
 
   const nextExercise = () => {
-    const next = currentExercise + 1;
-    if (next < contentData.paragraphEvaluator.length) {
-      setCurrentExercise(next);
-      setItems([...(contentData.paragraphEvaluator[next].paragraphs as Paragraph[])].sort(() => Math.random() - 0.5));
+    const nextStep = currentStep + 1;
+    if (nextStep < exerciseOrder.length) {
+      const nextIndex = exerciseOrder[nextStep];
+      setCurrentStep(nextStep);
+      setItems(shuffleArray(contentData.paragraphEvaluator[nextIndex].paragraphs as Paragraph[]));
       setShowFeedback(false);
       setScore(0);
       setActiveId(null);
@@ -169,32 +160,31 @@ export const ParagraphEvaluator = ({ onBack }: ParagraphEvaluatorProps) => {
   const allCorrect = score === 30;
 
   return (
-    <div className="max-w-4xl mx-auto">
-      <button onClick={onBack} className="flex items-center gap-2 text-gray-600 hover:text-gray-900 mb-6">
-        <ArrowLeft className="w-5 h-5" />
-        <span>Volver</span>
+    <div className="max-w-3xl mx-auto">
+      <button onClick={onBack} className="flex items-center gap-2 text-ink-mute hover:text-ink mb-6 text-sm">
+        <ArrowLeft className="w-4 h-4" />
+        <span>Back</span>
       </button>
 
-      <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="bg-white rounded-2xl shadow-lg p-8">
-
-        <div className="flex items-center justify-between mb-6">
-          <h2 className="text-2xl font-bold text-gray-800">The Paragraph Evaluador</h2>
-          <span className="text-sm text-gray-500">
-            Ejercicio {currentExercise + 1} de {contentData.paragraphEvaluator.length}
-          </span>
+      <div className="card p-8">
+        <div className="flex items-start justify-between mb-5">
+          <div>
+            <h2 className="text-xl font-semibold text-ink tracking-tight">The Paragraph Evaluator</h2>
+            <p className="text-[13px] text-ink-mute mt-0.5">
+              Exercise {currentStep + 1} of {exerciseOrder.length}
+            </p>
+          </div>
         </div>
 
-        <div className="bg-blue-50 border-l-4 border-blue-500 p-4 rounded-lg mb-6">
-          <p className="text-gray-700 font-medium">{currentEx.prompt}</p>
+        <div className="bg-sky-50 border border-sky-100 p-4 rounded-xl mb-5">
+          <p className="text-ink text-[15px]">{currentEx.prompt}</p>
         </div>
 
         {!showFeedback ? (
           <>
-            <p className="text-sm text-gray-500 mb-4 flex items-center gap-2">
-              <GripVertical className="w-4 h-4" />
-              Arrastra los párrafos para ordenarlos de{' '}
-              <strong className="text-green-600 mx-1">mejor</strong> a{' '}
-              <strong className="text-red-500 mx-1">peor</strong> según el criterio PAU
+            <p className="text-xs text-ink-mute mb-3 flex items-center gap-1.5">
+              <GripVertical className="w-3.5 h-3.5" />
+              Drag paragraphs from best (top) to worst (bottom).
             </p>
 
             <DndContext
@@ -204,7 +194,7 @@ export const ParagraphEvaluator = ({ onBack }: ParagraphEvaluatorProps) => {
               onDragEnd={handleDragEnd}
             >
               <SortableContext items={items.map(p => p.id)} strategy={verticalListSortingStrategy}>
-                <div className="space-y-3 mb-6">
+                <div className="space-y-2 mb-5">
                   {items.map((paragraph, index) => (
                     <SortableCard
                       key={paragraph.id}
@@ -215,154 +205,124 @@ export const ParagraphEvaluator = ({ onBack }: ParagraphEvaluatorProps) => {
                   ))}
                 </div>
               </SortableContext>
-
-              <DragOverlay>
-                {activeItem ? <DragCard paragraph={activeItem} /> : null}
-              </DragOverlay>
+              <DragOverlay>{activeItem ? <DragCard paragraph={activeItem} /> : null}</DragOverlay>
             </DndContext>
 
-            <motion.button
-              whileHover={{ scale: 1.02 }}
-              whileTap={{ scale: 0.98 }}
-              onClick={checkAnswer}
-              className="w-full bg-gradient-to-r from-blue-500 to-purple-600 text-white py-4 rounded-2xl font-bold text-lg"
-            >
-              Confirmar Orden
-            </motion.button>
+            <button onClick={checkAnswer} className="btn btn-primary w-full">
+              Check order
+            </button>
           </>
         ) : (
-          <AnimatePresence>
-            <motion.div initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} className="space-y-4">
-
-              {/* Score banner */}
-              <div className={`p-4 rounded-xl text-center ${
-                allCorrect ? 'bg-gradient-to-r from-green-100 to-emerald-100 border-2 border-green-400'
-                : score > 0  ? 'bg-gradient-to-r from-blue-100 to-indigo-100 border-2 border-blue-400'
-                             : 'bg-gradient-to-r from-orange-100 to-yellow-100 border-2 border-orange-400'
-              }`}>
-                <div className="text-3xl font-bold mb-1">
-                  {allCorrect ? '🏆 ¡Perfecto!' : score > 0 ? '👍 ¡Casi!' : '📚 Sigue practicando'}
-                </div>
-                <div className="text-lg font-semibold text-gray-700">{score} / 30 puntos</div>
+          <div className="space-y-3">
+            <div className={`p-3.5 rounded-xl border ${
+              allCorrect
+                ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                : score > 0
+                ? 'bg-amber-50 border-amber-200 text-amber-800'
+                : 'bg-red-50 border-red-200 text-red-800'
+            }`}>
+              <div className="flex items-center justify-between">
+                <span className="text-sm font-semibold">
+                  {allCorrect ? 'Perfect' : score > 0 ? 'Close' : 'Keep practising'}
+                </span>
+                <span className="text-sm">{score} / 30</span>
               </div>
+            </div>
 
-              {/* Feedback por párrafo */}
-              {[...(currentEx.paragraphs as Paragraph[])]
-                .sort((a, b) => a.rank - b.rank)
-                .map((paragraph, index) => {
-                  const userRank = items.findIndex(p => p.id === paragraph.id) + 1;
-                  const isCorrect = userRank === paragraph.rank;
-                  const fb = paragraph.feedback as StructuredFeedback;
+            {[...(currentEx.paragraphs as Paragraph[])]
+              .sort((a, b) => a.rank - b.rank)
+              .map((paragraph, index) => {
+                const userRank = items.findIndex(p => p.id === paragraph.id) + 1;
+                const isCorrect = userRank === paragraph.rank;
+                const fb = (paragraph.feedback || {}) as Partial<StructuredFeedback>;
 
-                  return (
-                    <motion.div
-                      key={paragraph.id}
-                      initial={{ opacity: 0, x: -10 }}
-                      animate={{ opacity: 1, x: 0 }}
-                      transition={{ delay: index * 0.1 }}
-                      className={`p-4 rounded-xl border-2 ${isCorrect ? 'bg-green-50 border-green-300' : 'bg-red-50 border-red-300'}`}
-                    >
-                      <div className="flex items-center gap-3 mb-3 flex-wrap">
-                        <TierBadge tier={fb.tier} />
-                        <span className="text-sm font-semibold text-gray-600">
-                          {['🥇 Posición 1', '🥈 Posición 2', '🥉 Posición 3'][index]}
+                return (
+                  <div
+                    key={paragraph.id}
+                    className={`p-4 rounded-xl border ${
+                      isCorrect ? 'bg-emerald-50/50 border-emerald-200' : 'bg-red-50/50 border-red-200'
+                    }`}
+                  >
+                    <div className="flex items-center gap-2 mb-2 flex-wrap">
+                      {fb.tier && <TierBadge tier={fb.tier} />}
+                      <span className="text-xs text-ink-mute font-medium">Position {index + 1}</span>
+                      {isCorrect ? (
+                        <span className="flex items-center gap-1 text-emerald-700 text-xs font-semibold">
+                          <CheckCircle className="w-3.5 h-3.5" /> +10 pts
                         </span>
-                        {isCorrect ? (
-                          <span className="flex items-center gap-1 text-green-600 text-sm font-bold">
-                            <CheckCircle className="w-4 h-4" /> Correcto +10 pts
-                          </span>
-                        ) : (
-                          <span className="flex items-center gap-1 text-red-600 text-sm">
-                            <AlertCircle className="w-4 h-4" /> Tu respuesta: posición {userRank}
-                          </span>
-                        )}
-                      </div>
-
-                      <p className="text-gray-600 text-sm mb-3 italic leading-relaxed">"{paragraph.text}"</p>
-
-                      <div className="bg-white rounded-lg p-3 mb-2">
-                        <p className="text-xs text-gray-600">{fb.explanation}</p>
-                      </div>
-
-                      {fb.wowEffect?.length > 0 && (
-                        <div className="bg-yellow-50 border border-yellow-300 rounded-lg p-2 mb-2">
-                          <div className="flex items-center gap-1 mb-1">
-                            <Star className="w-3 h-3 text-yellow-600" />
-                            <span className="text-xs font-bold text-yellow-700">WOW EFFECT detectado:</span>
-                          </div>
-                          <div className="flex flex-wrap gap-1">
-                            {fb.wowEffect.map((w, i) => (
-                              <span key={i} className="bg-yellow-200 text-yellow-800 text-xs px-2 py-0.5 rounded-full font-mono">{w}</span>
-                            ))}
-                          </div>
-                        </div>
+                      ) : (
+                        <span className="flex items-center gap-1 text-red-700 text-xs">
+                          <AlertCircle className="w-3.5 h-3.5" /> you placed it {userRank}º
+                        </span>
                       )}
+                    </div>
 
-                      {fb.highlights?.length > 0 && (
-                        <div className="space-y-1 mb-2">
-                          {fb.highlights.map((h, i) => (
-                            <div key={i} className="flex items-start gap-1">
-                              <TrendingUp className="w-3 h-3 text-green-500 flex-shrink-0 mt-0.5" />
-                              <span className="text-xs text-green-700">{h}</span>
-                            </div>
+                    <p className="text-ink text-sm italic mb-2 leading-relaxed">"{paragraph.text}"</p>
+
+                    {fb.explanation && (
+                      <div className="bg-surface border border-line rounded-lg p-2.5 mb-2">
+                        <p className="text-xs text-ink-mute">{fb.explanation}</p>
+                      </div>
+                    )}
+
+                    {(fb.wowEffect?.length ?? 0) > 0 && (
+                      <div className="mb-2">
+                        <div className="flex items-center gap-1 mb-1">
+                          <Star className="w-3 h-3 text-amber-600" />
+                          <span className="text-[11px] font-semibold text-amber-700 uppercase tracking-wider">WOW effect</span>
+                        </div>
+                        <div className="flex flex-wrap gap-1">
+                          {fb.wowEffect!.map((w, i) => (
+                            <span key={i} className="chip bg-amber-50 text-amber-700 border border-amber-200 font-mono">{w}</span>
                           ))}
                         </div>
-                      )}
+                      </div>
+                    )}
 
-                      {fb.penalties?.length > 0 && (
-                        <div className="bg-red-50 border border-red-200 rounded-lg p-2">
-                          <div className="flex items-center gap-1 mb-1">
-                            <AlertCircle className="w-3 h-3 text-red-500" />
-                            <span className="text-xs font-bold text-red-600">Penalizaciones PAU:</span>
+                    {(fb.highlights?.length ?? 0) > 0 && (
+                      <div className="space-y-0.5 mb-2">
+                        {fb.highlights!.map((h, i) => (
+                          <div key={i} className="flex items-start gap-1.5">
+                            <TrendingUp className="w-3 h-3 text-emerald-600 flex-shrink-0 mt-0.5" />
+                            <span className="text-xs text-emerald-700">{h}</span>
                           </div>
-                          <div className="flex flex-wrap gap-1">
-                            {fb.penalties.map((p, i) => (
-                              <span key={i} className="bg-red-100 text-red-700 text-xs px-2 py-0.5 rounded-full">❌ {p}</span>
-                            ))}
-                          </div>
+                        ))}
+                      </div>
+                    )}
+
+                    {(fb.penalties?.length ?? 0) > 0 && (
+                      <div className="bg-red-50/50 border border-red-100 rounded-lg p-2">
+                        <div className="flex items-center gap-1 mb-1">
+                          <AlertCircle className="w-3 h-3 text-red-600" />
+                          <span className="text-[11px] font-semibold text-red-700 uppercase tracking-wider">Penalties</span>
                         </div>
-                      )}
-                    </motion.div>
-                  );
-                })}
-
-              <div className="bg-yellow-50 border-l-4 border-yellow-500 p-4 rounded-lg">
-                <div className="flex items-start gap-2">
-                  <Lightbulb className="w-5 h-5 text-yellow-600 flex-shrink-0 mt-0.5" />
-                  <div>
-                    <h4 className="font-semibold text-yellow-800 mb-1">Estrategia PAU:</h4>
-                    <p className="text-sm text-yellow-700">{currentEx.strategy}</p>
+                        <div className="flex flex-wrap gap-1">
+                          {fb.penalties!.map((p, i) => (
+                            <span key={i} className="chip bg-red-50 text-red-700 border border-red-200">{p}</span>
+                          ))}
+                        </div>
+                      </div>
+                    )}
                   </div>
+                );
+              })}
+
+            <div className="bg-surface-1 border border-line p-3.5 rounded-xl">
+              <div className="flex items-start gap-2">
+                <Lightbulb className="w-3.5 h-3.5 text-amber-600 flex-shrink-0 mt-0.5" />
+                <div>
+                  <span className="text-[11px] font-semibold text-ink-mute uppercase tracking-wider">PAU strategy</span>
+                  <p className="text-sm text-ink mt-0.5">{currentEx.strategy}</p>
                 </div>
               </div>
+            </div>
 
-              {score > 0 && (
-                <motion.div
-                  initial={{ scale: 0 }}
-                  animate={{ scale: 1 }}
-                  transition={{ type: 'spring', stiffness: 300, delay: 0.3 }}
-                  className="flex items-center justify-center gap-2 bg-purple-50 border border-purple-200 rounded-xl p-3"
-                >
-                  <Zap className="w-5 h-5 text-purple-600" />
-                  <span className="text-purple-700 font-bold">+{Math.floor(score / 10)} XP ganados</span>
-                </motion.div>
-              )}
-
-              <motion.button
-                whileHover={{ scale: 1.02 }}
-                whileTap={{ scale: 0.98 }}
-                onClick={nextExercise}
-                className="w-full bg-gradient-to-r from-green-500 to-blue-600 text-white py-4 rounded-2xl font-bold text-lg"
-              >
-                {currentExercise < contentData.paragraphEvaluator.length - 1
-                  ? 'Siguiente Ejercicio →'
-                  : 'Finalizar Módulo'}
-              </motion.button>
-
-            </motion.div>
-          </AnimatePresence>
+            <button onClick={nextExercise} className="btn btn-primary w-full">
+              {currentStep < exerciseOrder.length - 1 ? 'Next exercise →' : 'Finish module'}
+            </button>
+          </div>
         )}
-      </motion.div>
+      </div>
     </div>
   );
 };

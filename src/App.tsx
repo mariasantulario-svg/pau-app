@@ -1,7 +1,7 @@
-import { useState } from 'react';
-import { motion } from 'framer-motion';
-import { Target, Puzzle, Link as LinkIcon, Zap, BookOpen, Search, Gauge } from 'lucide-react';
+import { BrowserRouter, Routes, Route, useNavigate } from 'react-router-dom';
+import { Target, Puzzle, Link as LinkIcon, Zap, BookOpen, Search, Gauge, Shuffle, SquarePen, Layers, FileText } from 'lucide-react';
 import { Layout } from './components/Layout';
+import { LoginPage } from './components/LoginPage';
 import { ModuleCard } from './components/ModuleCard';
 import { ParagraphEvaluator } from './modules/ParagraphEvaluator';
 import { TextReconstructor } from './modules/TextReconstructor';
@@ -10,133 +10,267 @@ import { FlashSynonyms } from './modules/FlashSynonyms';
 import { PAUSimulator } from './modules/PAUSimulator';
 import { SpotTheSpanglish } from './modules/SpotTheSpanglish';
 import { ConnectorSpeedMatch } from './modules/ConnectorSpeedMatch';
+import { RephrasingGym } from './modules/RephrasingGym';
+import { GrammarGapFill } from './modules/GrammarGapFill';
+import { CohesionToolkit } from './modules/CohesionToolkit';
+import { WritingTemplates } from './modules/WritingTemplates';
 import contentData from './data/content.json';
 import { useGamification } from './hooks/useGamification';
+import { useAuth } from './hooks/useAuth';
 
-type Module = 'home' | 'evaluator' | 'reconstructor' | 'connector' | 'flash' | 'simulator' | 'spanglish' | 'speedmatch';
+// ── Wrapper para módulos con Layout ────────────────────────────────────
+const ModuleWrapper = ({
+  children,
+  username,
+  onLogout,
+}: {
+  children: React.ReactNode;
+  username: string;
+  onLogout: () => void;
+}) => (
+  <Layout username={username} onLogout={onLogout}>
+    {children}
+  </Layout>
+);
 
-function App() {
-  const [activeModule, setActiveModule] = useState<Module>('home');
+// ── Home Page ──────────────────────────────────────────────────────────
+const HomePage = ({ username }: { username: string }) => {
+  const navigate = useNavigate();
   const { completedChallenges } = useGamification();
 
   const getCompletedCount = (prefix: string) =>
     completedChallenges.filter(id => id.startsWith(prefix)).length;
 
-  if (activeModule === 'evaluator')
-    return <Layout><ParagraphEvaluator onBack={() => setActiveModule('home')} /></Layout>;
-  if (activeModule === 'reconstructor')
-    return <Layout><TextReconstructor onBack={() => setActiveModule('home')} /></Layout>;
-  if (activeModule === 'connector')
-    return <Layout><ConnectorBank onBack={() => setActiveModule('home')} /></Layout>;
-  if (activeModule === 'flash')
-    return <Layout><FlashSynonyms onBack={() => setActiveModule('home')} /></Layout>;
-  if (activeModule === 'simulator')
-    return <Layout><PAUSimulator onBack={() => setActiveModule('home')} /></Layout>;
-  if (activeModule === 'spanglish')
-    return (
-      <Layout>
-        <SpotTheSpanglish
-          onBack={() => setActiveModule('home')}
-          exercises={contentData.spotTheSpanglish}
-        />
-      </Layout>
-    );
-  if (activeModule === 'speedmatch')
-    return <Layout><ConnectorSpeedMatch onBack={() => setActiveModule('home')} /></Layout>;
-
   return (
-    <Layout>
-      <div className="max-w-6xl mx-auto">
-        <motion.div
-          initial={{ opacity: 0, y: -20 }}
-          animate={{ opacity: 1, y: 0 }}
-          className="text-center mb-12"
-        >
-          <h1 className="text-5xl font-bold bg-gradient-to-r from-blue-600 via-purple-600 to-pink-600 bg-clip-text text-transparent mb-4">
-            PAU Writing Master: Visual Strategist
-          </h1>
-          <p className="text-xl text-gray-600">
-            Domina la escritura de la PAU con estrategias visuales e interactivas
-          </p>
-        </motion.div>
+    <div>
+      {/* Greeting */}
+      <div className="mb-10">
+        <p className="text-[13px] text-ink-faint font-medium uppercase tracking-wide mb-1">
+          Welcome back
+        </p>
+        <h1 className="text-[34px] sm:text-[40px] font-semibold text-ink tracking-tight leading-tight">
+          Hi {username}.
+        </h1>
+        <p className="text-lg text-ink-mute mt-1">
+          Practise your PAU English writing, one module at a time.
+        </p>
+      </div>
 
-        <div className="grid md:grid-cols-2 gap-6 mb-8">
+      {/* Section: Writing */}
+      <section className="mb-10">
+        <h2 className="text-[11px] font-semibold text-ink-faint uppercase tracking-wider mb-3">
+          Writing skills
+        </h2>
+        <div className="grid md:grid-cols-2 gap-4">
           <ModuleCard
-            title="The Paragraph Evaluador"
-            description="Ordena párrafos de mejor a peor y aprende qué hace un texto B2/C1"
+            title="The Paragraph Evaluator"
+            description="Rank paragraphs from best to worst and learn what makes a B2/C1 text."
             icon={Target}
-            color="bg-gradient-to-br from-blue-500 to-blue-600"
-            onClick={() => setActiveModule('evaluator')}
+            accent="sky"
+            onClick={() => navigate('/evaluator')}
             completed={getCompletedCount('paragraph')}
             total={contentData.paragraphEvaluator.length}
           />
           <ModuleCard
             title="The Text Reconstructor"
-            description="Reconstruye ensayos arrastrando bloques a su orden lógico"
+            description="Rebuild essays by dragging blocks into their logical order."
             icon={Puzzle}
-            color="bg-gradient-to-br from-purple-500 to-purple-600"
-            onClick={() => setActiveModule('reconstructor')}
+            accent="violet"
+            onClick={() => navigate('/reconstructor')}
             completed={getCompletedCount('reconstructor')}
             total={contentData.textReconstructor.length}
           />
           <ModuleCard
             title="Connector Bank"
-            description="Practica conectores colocándolos en los espacios correctos"
+            description="Place the right connector in each gap to practise cohesion."
             icon={LinkIcon}
-            color="bg-gradient-to-br from-indigo-500 to-indigo-600"
-            onClick={() => setActiveModule('connector')}
+            accent="indigo"
+            onClick={() => navigate('/connector')}
             completed={getCompletedCount('connector')}
             total={contentData.connectorBank.length}
           />
           <ModuleCard
             title="Flash Synonyms"
-            description="Desafíos de 10 segundos: elige sinónimos B2+/C1 sofisticados"
+            description="Ten-second drills: pick the most refined B2/C1 synonym."
             icon={Zap}
-            color="bg-gradient-to-br from-yellow-500 to-orange-500"
-            onClick={() => setActiveModule('flash')}
+            accent="amber"
+            onClick={() => navigate('/flash')}
           />
           <ModuleCard
             title="Spot the Spanglish"
-            description="Encuentra los errores de Spanglish escondidos antes de que se acabe el tiempo"
+            description="Find the hidden Spanglish errors before the clock runs out."
             icon={Search}
-            color="bg-gradient-to-br from-red-500 to-pink-600"
-            onClick={() => setActiveModule('spanglish')}
+            accent="rose"
+            onClick={() => navigate('/spanglish')}
             completed={getCompletedCount('spanglish')}
             total={contentData.spotTheSpanglish.length}
           />
           <ModuleCard
             title="Connector Speed Match"
-            description="Elige el conector correcto contra el reloj — cada ronda es más rápida"
+            description="Pick the right connector against the clock. Each round is faster."
             icon={Gauge}
-            color="bg-gradient-to-br from-teal-500 to-cyan-600"
-            onClick={() => setActiveModule('speedmatch')}
+            accent="teal"
+            onClick={() => navigate('/speedmatch')}
+          />
+          <ModuleCard
+            title="Cohesion Toolkit"
+            description="Referencing and substitution: avoid repetition with pronouns and stand-ins."
+            icon={Layers}
+            accent="pink"
+            onClick={() => navigate('/cohesion')}
+            completed={getCompletedCount('cohesion')}
+            total={contentData.cohesionToolkit.length}
+          />
+          <ModuleCard
+            title="Writing Templates"
+            description="Learn the structure of each PAU text: opinion, for-and-against, emails, narratives."
+            icon={FileText}
+            accent="emerald"
+            onClick={() => navigate('/writing-templates')}
+            completed={getCompletedCount('writing')}
+            total={contentData.writingTemplates.length}
           />
         </div>
+      </section>
 
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.2 }}
-        >
+      {/* Section: Grammar */}
+      <section className="mb-10">
+        <h2 className="text-[11px] font-semibold text-ink-faint uppercase tracking-wider mb-3">
+          Grammar
+        </h2>
+        <div className="grid md:grid-cols-2 gap-4">
           <ModuleCard
-            title="Simulador PAU & Consejos Regionales"
-            description="Simula la Regla del 10% y accede a consejos de Valencia, Murcia y Andalucía"
-            icon={BookOpen}
-            color="bg-gradient-to-br from-green-500 to-emerald-600"
-            onClick={() => setActiveModule('simulator')}
+            title="Rephrasing Gym"
+            description="Rewrite sentences with a key word: tenses, passive, conditionals, modals, inversion."
+            icon={Shuffle}
+            accent="emerald"
+            onClick={() => navigate('/rephrasing')}
+            completed={getCompletedCount('rephrasing')}
+            total={contentData.rephrasingGym.length}
           />
-        </motion.div>
+          <ModuleCard
+            title="Grammar Gap-fill"
+            description="Complete short texts by choosing the correct verb form, modal or connector."
+            icon={SquarePen}
+            accent="cyan"
+            onClick={() => navigate('/gapfill')}
+            completed={getCompletedCount('gapfill')}
+            total={contentData.grammarGapFill.length}
+          />
+        </div>
+      </section>
 
-        <motion.div
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          transition={{ delay: 0.4 }}
-          className="mt-12 text-center text-gray-500 text-sm"
-        >
-          <p>Datos guardados en tu navegador. ¡Vuelve cada día para mantener tu racha!</p>
-        </motion.div>
+      {/* Section: Exam tools */}
+      <section className="mb-10">
+        <h2 className="text-[11px] font-semibold text-ink-faint uppercase tracking-wider mb-3">
+          Exam tools
+        </h2>
+        <ModuleCard
+          title="PAU Simulator and regional tips"
+          description="Simulate the 10% rule and read the regional tips for Valencia, Murcia and Andalucía."
+          icon={BookOpen}
+          accent="green"
+          onClick={() => navigate('/simulator')}
+        />
+      </section>
+
+      <p className="text-xs text-ink-faint text-center mt-12">
+        Your progress is stored in this browser. Come back each day to keep your streak going.
+      </p>
+    </div>
+  );
+};
+
+// ── App principal ──────────────────────────────────────────────────────
+function AppRoutes() {
+  const { user, loading, login, logout } = useAuth();
+  const navigate = useNavigate();
+
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-surface-2 flex items-center justify-center">
+        <div className="w-8 h-8 border-2 border-line border-t-ink rounded-full animate-spin" />
       </div>
-    </Layout>
+    );
+  }
+
+  if (!user) {
+    return <LoginPage onLogin={login} />;
+  }
+
+  const goHome = () => navigate('/');
+
+  return (
+    <Routes>
+      <Route path="/" element={
+        <ModuleWrapper username={user.username} onLogout={logout}>
+          <HomePage username={user.username} />
+        </ModuleWrapper>
+      } />
+      <Route path="/evaluator" element={
+        <ModuleWrapper username={user.username} onLogout={logout}>
+          <ParagraphEvaluator onBack={goHome} />
+        </ModuleWrapper>
+      } />
+      <Route path="/reconstructor" element={
+        <ModuleWrapper username={user.username} onLogout={logout}>
+          <TextReconstructor onBack={goHome} />
+        </ModuleWrapper>
+      } />
+      <Route path="/connector" element={
+        <ModuleWrapper username={user.username} onLogout={logout}>
+          <ConnectorBank onBack={goHome} />
+        </ModuleWrapper>
+      } />
+      <Route path="/flash" element={
+        <ModuleWrapper username={user.username} onLogout={logout}>
+          <FlashSynonyms onBack={goHome} />
+        </ModuleWrapper>
+      } />
+      <Route path="/simulator" element={
+        <ModuleWrapper username={user.username} onLogout={logout}>
+          <PAUSimulator onBack={goHome} />
+        </ModuleWrapper>
+      } />
+      <Route path="/spanglish" element={
+        <ModuleWrapper username={user.username} onLogout={logout}>
+          <SpotTheSpanglish onBack={goHome} exercises={contentData.spotTheSpanglish} />
+        </ModuleWrapper>
+      } />
+      <Route path="/speedmatch" element={
+        <ModuleWrapper username={user.username} onLogout={logout}>
+          <ConnectorSpeedMatch onBack={goHome} />
+        </ModuleWrapper>
+      } />
+      <Route path="/rephrasing" element={
+        <ModuleWrapper username={user.username} onLogout={logout}>
+          <RephrasingGym onBack={goHome} />
+        </ModuleWrapper>
+      } />
+      <Route path="/gapfill" element={
+        <ModuleWrapper username={user.username} onLogout={logout}>
+          <GrammarGapFill onBack={goHome} />
+        </ModuleWrapper>
+      } />
+      <Route path="/cohesion" element={
+        <ModuleWrapper username={user.username} onLogout={logout}>
+          <CohesionToolkit onBack={goHome} />
+        </ModuleWrapper>
+      } />
+      <Route path="/writing-templates" element={
+        <ModuleWrapper username={user.username} onLogout={logout}>
+          <WritingTemplates onBack={goHome} />
+        </ModuleWrapper>
+      } />
+    </Routes>
+  );
+}
+
+function App() {
+  return (
+    <BrowserRouter>
+      <AppRoutes />
+    </BrowserRouter>
   );
 }
 
